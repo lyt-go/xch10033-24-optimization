@@ -63,6 +63,30 @@ class Store:
         with closing(self.connect()) as db:
             return self.read(db, module)
 
+    def mutate(self, module):
+        """在活动事务内取出另一模块的可变记录（同一连接，可见本事务未提交写入）。
+
+        活动事务只自动回写其所属模块；跨模块读取若另开连接会读不到本事务的
+        未提交改动，改完再写回就会覆盖丢失。跨模块写入统一用
+        ``rows = store.mutate(module)`` 改完后 ``store.save_rows(module, rows)``。
+        """
+        active = self.active.get()
+        if active:
+            db, _current, _records = active
+            return self.read(db, module)
+        return self.rows(module)
+
+    def save_rows(self, module, rows):
+        """把模块改动写回；活动事务内复用其连接与事务，否则独立提交。"""
+        encoded = json.dumps(rows, ensure_ascii=False)
+        active = self.active.get()
+        if active:
+            db, _current, _records = active
+            db.execute("UPDATE modules SET records=? WHERE name=?", (encoded, module))
+        else:
+            with closing(self.connect()) as db, db:
+                db.execute("UPDATE modules SET records=? WHERE name=?", (encoded, module))
+
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)
 

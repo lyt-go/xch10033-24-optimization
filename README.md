@@ -11,14 +11,18 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/views/DocketView.vue         发布归档联专用页面（快照/反馈/恢复）
+│   ├── src/data/modules.ts              业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/publish_docket.py  发布归档联专用端点
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/publish_docket.py  发布/归档/反馈/恢复一致性规则
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
+├── tests/e2e_publish_docket.py  发布归档联端到端验证
 ├── .gitignore
 └── docker-compose.yml
 ```
@@ -64,8 +68,9 @@ npm run dev
 | 农用地安全 | `agriculture_safe` | 安全利用 | 关联地块、农作物、超标元素 |
 | 技术评审 | `tech_review` | 评审档案 | 评审项目、评审专家、评审意见 |
 | 企业监管 | `enterprise_super` | 监管档案 | 企业名称、所属行业、监管地块 |
-| 信息公开 | `public_disclose` | 公开档案 | 公开事项、公开内容、公开渠道 |
-| 数据汇总 | `data_summary` | 汇总报表 | 汇总范围、时间周期、详查地块 |
+| 信息公开 | `public_disclose` | 公开档案 | 公开事项、公开内容、公开渠道、所属季度/地域 |
+| 数据汇总 | `data_summary` | 汇总报表 | 汇总范围、时间周期、版本号、详查地块 |
+| 发布归档联 | `publish_docket` | 发布归档联 | 联编号、季度地域、版本号、报表快照、送达回执、反馈记录 |
 | 质量控制 | `quality_control` | 质控记录 | 质控项目、质控措施、平行样 |
 | 技术培训 | `training_record` | 培训记录 | 培训主题、培训对象、培训讲师 |
 
@@ -75,3 +80,37 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 发布与归档版本一致性（发布归档联）
+
+信息公开发布与数据汇总归档之间通过「发布归档联」（`publish_docket`，
+服务 `app/services/publish_docket.py`，端点前缀 `/api/publish-docket`）保证版本可追溯：
+
+- **发布即冻结快照**：确认公开发布时联上冻结当时的报表快照，含每个地块的编号与
+  地块面积、发布摘要与下载范围。之后报表修订（新增地块、面积变更）不会改写旧联，
+  复查旧发布读不到新报表中的新地块。
+- **同季度多版本并存**：同一季度、同一地域的修订版以新版本号（V1/V2…）另立一联，
+  两版在归档中相遇互不覆盖；季度与地域各自独立办理。
+- **送达幂等**：每次发布带唯一「送达回执键」，审批送达反馈重试凭该键只确认原联，
+  不会再开第二个有效公开事项。
+- **反馈按原联受理**：外部反馈一经受理即绑定原发布联与原面积快照；发布侧或归档侧
+  任一侧暂未完成时，反馈不允许改挂到另一版本（双端齐备后才允许改挂并留痕）。
+- **失败侧逐项恢复**：发布侧回包中断或归档侧未完成时，经办人按原联送达记录逐项
+  勾选已对外发送的材料，核对一致后才恢复状态，非原联材料不能确认。
+- **归档快照核实**：数据汇总通用「归档备案」动作会比对联上快照指纹，报表当前内容
+  与冻结快照不一致（面积/范围已修订）时拒绝覆盖，须走新版本归档。
+
+前端在「发布归档联」页面（`/publish_docket`）查联、看冻结快照、受理反馈与逐项恢复；
+联的全部写入规则集中在领域服务，跨模块写库统一用 `store.mutate()` + `store.save_rows()`
+在同一事务连接内完成。
+
+### 端到端验证
+
+```bash
+cd backend
+.venv/bin/python /workspace/tests/e2e_publish_docket.py
+```
+
+脚本用独立临时数据库演练题面场景：三季度发布后回包丢失 → 另一页面归档面积已修订的
+V2 → 提交来自首份公告 V1 的意见 → 查旧联识别意见原针对的面积 → 其他季度照常发布，
+并覆盖回执幂等、禁止跨版本串挂、逐项恢复与快照冻结等断言。

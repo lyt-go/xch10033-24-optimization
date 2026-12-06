@@ -164,7 +164,7 @@
         <!-- 管理链路 -->
         <section class="chain-card chain-card-full">
           <h3 class="chain-title management">管理链路</h3>
-          <p class="chain-desc">技术评审 | 企业监管 | 信息公开 | 数据汇总 | 质量控制 | 技术培训</p>
+          <p class="chain-desc">技术评审 | 企业监管 | 信息公开 | 数据汇总 | 发布归档联 | 质量控制 | 技术培训</p>
           <div class="chain-stats chain-stats-wide">
             <div class="chain-stat">
               <span class="chain-label">评审总数</span>
@@ -184,6 +184,15 @@
             <div class="chain-stat">
               <span class="chain-label">数据报表</span>
               <strong>{{ chain('management_chain').total_summaries }}</strong>
+            </div>
+            <div class="chain-stat">
+              <span class="chain-label">发布归档联</span>
+              <strong>{{ chain('management_chain').total_dockets ?? 0 }}</strong>
+              <small class="danger-text">回包中断 {{ chain('management_chain').interrupted_dockets ?? 0 }}</small>
+            </div>
+            <div class="chain-stat">
+              <span class="chain-label">联上反馈</span>
+              <strong>{{ chain('management_chain').docket_feedback_total ?? 0 }}</strong>
             </div>
             <div class="chain-stat">
               <span class="chain-label">质控记录</span>

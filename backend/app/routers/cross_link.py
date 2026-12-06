@@ -129,6 +129,7 @@ def cross_link_dashboard():
     all_supers = store.rows("enterprise_super")
     all_discloses = store.rows("public_disclose")
     all_summaries = store.rows("data_summary")
+    all_dockets = store.rows("publish_docket")
     all_qcs = store.rows("quality_control")
     all_trainings = store.rows("training_record")
 
@@ -181,8 +182,8 @@ def cross_link_dashboard():
             },
             "management_chain": {
                 "name": "管理链路",
-                "desc": "技术评审 | 企业监管 | 信息公开 | 数据汇总 | 质量控制 | 技术培训",
-                "modules": ["tech_review", "enterprise_super", "public_disclose", "data_summary", "quality_control", "training_record"],
+                "desc": "技术评审 | 企业监管 | 信息公开 | 数据汇总 | 发布归档联 | 质量控制 | 技术培训",
+                "modules": ["tech_review", "enterprise_super", "public_disclose", "data_summary", "publish_docket", "quality_control", "training_record"],
                 "total_reviews": len(all_reviews),
                 "approved_reviews": sum(1 for r in all_reviews if r.get("status") == "已通过"),
                 "total_supervisions": len(all_supers),
@@ -190,6 +191,9 @@ def cross_link_dashboard():
                 "total_discloses": len(all_discloses),
                 "published_discloses": sum(1 for d in all_discloses if d.get("status") in ("已公开", "已反馈", "已处理")),
                 "total_summaries": len(all_summaries),
+                "total_dockets": len(all_dockets),
+                "interrupted_dockets": sum(1 for d in all_dockets if d.get("联状态") == "回包中断"),
+                "docket_feedback_total": sum(len(d.get("反馈记录", [])) for d in all_dockets),
                 "total_qcs": len(all_qcs),
                 "failed_qcs": sum(1 for q in all_qcs if q.get("status") == "不合格"),
                 "total_trainings": len(all_trainings),
@@ -197,7 +201,7 @@ def cross_link_dashboard():
             },
         },
         "overall": {
-            "total_modules": 18,
+            "total_modules": 19,
             "plot_count": len(all_plots),
             "high_risk_total": sum(1 for r in all_risks if r.get("风险等级") == "高风险"),
             "medium_risk_total": sum(1 for r in all_risks if r.get("风险等级") == "中风险"),
@@ -261,6 +265,7 @@ def management_overview():
         ("enterprise_super", "企业监管"),
         ("public_disclose", "信息公开"),
         ("data_summary", "数据汇总"),
+        ("publish_docket", "发布归档联"),
         ("quality_control", "质量控制"),
         ("training_record", "技术培训"),
     ]
